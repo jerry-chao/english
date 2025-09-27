@@ -1,0 +1,376 @@
+openapi: 3.0.3
+info:
+  title: Exercises API
+  description: API for managing speaking exercises for primary school students
+  version: 1.0.0
+  contact:
+    name: English Learning Team
+    email: support@englishlearning.com
+
+servers:
+  - url: https://api.englishlearning.com/v1
+    description: Production server
+  - url: https://staging-api.englishlearning.com/v1
+    description: Staging server
+
+paths:
+  /exercises:
+    get:
+      summary: List available exercises
+      description: Get list of exercises filtered by grade level and type
+      tags:
+        - Exercises
+      parameters:
+        - name: grade_level
+          in: query
+          description: Filter by grade level (1-6)
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 6
+        - name: type
+          in: query
+          description: Filter by exercise type
+          required: false
+          schema:
+            type: string
+            enum: [word_practice, sentence_reading, conversation]
+        - name: limit
+          in: query
+          description: Number of exercises to return
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          description: Number of exercises to skip
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: List of exercises
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Exercise'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /exercises/{exercise_id}:
+    get:
+      summary: Get exercise details
+      description: Get detailed information about a specific exercise
+      tags:
+        - Exercises
+      parameters:
+        - name: exercise_id
+          in: path
+          required: true
+          description: Exercise ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Exercise details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Exercise'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /exercises/{exercise_id}/record:
+    post:
+      summary: Submit voice recording
+      description: Submit a voice recording for pronunciation analysis
+      tags:
+        - Recordings
+      parameters:
+        - name: exercise_id
+          in: path
+          required: true
+          description: Exercise ID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                audio_file:
+                  type: string
+                  format: binary
+                  description: Audio file (WebM, MP3, or WAV)
+                student_id:
+                  type: string
+                  format: uuid
+                  description: Student ID
+                duration_seconds:
+                  type: integer
+                  minimum: 1
+                  maximum: 300
+                  description: Recording duration in seconds
+              required:
+                - audio_file
+                - student_id
+                - duration_seconds
+      responses:
+        '201':
+          description: Recording submitted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Recording'
+                  message:
+                    type: string
+                    example: "Recording submitted for analysis"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          description: File too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /recordings/{recording_id}/feedback:
+    get:
+      summary: Get pronunciation feedback
+      description: Get pronunciation analysis and feedback for a recording
+      tags:
+        - Recordings
+      parameters:
+        - name: recording_id
+          in: path
+          required: true
+          description: Recording ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Pronunciation feedback
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Feedback'
+        '202':
+          description: Recording still being processed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Recording is being processed, please check again later"
+                  status:
+                    type: string
+                    example: "processing"
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  schemas:
+    Exercise:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: "Animal Names Practice"
+        description:
+          type: string
+          example: "Practice pronouncing common animal names"
+        type:
+          type: string
+          enum: [word_practice, sentence_reading, conversation]
+        difficulty_level:
+          type: integer
+          minimum: 1
+          maximum: 6
+        content:
+          type: object
+          properties:
+            words:
+              type: array
+              items:
+                type: string
+              example: ["cat", "dog", "bird", "fish"]
+            sentences:
+              type: array
+              items:
+                type: string
+              example: ["The cat is sleeping.", "I see a big dog."]
+            prompts:
+              type: array
+              items:
+                type: string
+              example: ["What animal makes this sound?", "Describe your favorite pet."]
+        audio_url:
+          type: string
+          format: uri
+          example: "https://cdn.englishlearning.com/audio/animals.mp3"
+        expected_duration:
+          type: integer
+          description: Expected completion time in seconds
+          example: 120
+        points_reward:
+          type: integer
+          example: 10
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Recording:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        exercise_id:
+          type: string
+          format: uuid
+        audio_url:
+          type: string
+          format: uri
+        duration_seconds:
+          type: integer
+        file_size_bytes:
+          type: integer
+        is_processed:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    Feedback:
+      type: object
+      properties:
+        recording_id:
+          type: string
+          format: uuid
+        transcription:
+          type: string
+          example: "The cat is sleeping"
+        pronunciation_score:
+          type: number
+          format: float
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.85
+        confidence_score:
+          type: number
+          format: float
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.92
+        feedback_notes:
+          type: string
+          example: "Great job! Try to pronounce 'sleeping' more clearly."
+        word_scores:
+          type: array
+          items:
+            type: object
+            properties:
+              word:
+                type: string
+              score:
+                type: number
+                format: float
+              suggestion:
+                type: string
+        points_earned:
+          type: integer
+          example: 8
+        created_at:
+          type: string
+          format: date-time
+
+    PaginationMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        has_more:
+          type: boolean
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+

@@ -1,0 +1,28 @@
+# english Development Guidelines
+
+Auto-generated from all feature plans. Last updated: 2025-09-23
+
+## Active Technologies
+- Elixir 1.15+ with Phoenix 1.7+ framework + Phoenix LiveView, Ecto, PostgreSQL, WebRTC for audio recording, Web Speech API (001-elixir-phonenix)
+- Elixir 1.15+ with Phoenix 1.7+ + Phoenix LiveView, Ecto, PostgreSQL, ExAws, Tailwind CSS, Alpine.js (001-elixir-phonenix)
+- PostgreSQL for structured data, S3-compatible storage for audio files, Redis for sessions (001-elixir-phonenix)
+
+## Project Structure
+```
+backend/
+frontend/
+tests/
+```
+
+## Commands
+# Add commands for Elixir 1.15+ with Phoenix 1.7+ framework
+
+## Code Style
+Elixir 1.15+ with Phoenix 1.7+ framework: Follow standard conventions
+
+## Recent Changes
+- 001-elixir-phonenix: Added Elixir 1.15+ with Phoenix 1.7+ + Phoenix LiveView, Ecto, PostgreSQL, ExAws, Tailwind CSS, Alpine.js
+- 001-elixir-phonenix: Added Elixir 1.15+ with Phoenix 1.7+ framework + Phoenix LiveView, Ecto, PostgreSQL, WebRTC for audio recording, Web Speech API
+
+<!-- MANUAL ADDITIONS START -->
+<!-- MANUAL ADDITIONS END -->

@@ -1,0 +1,461 @@
+openapi: 3.0.3
+info:
+  title: Progress API
+  description: API for tracking student learning progress and achievements
+  version: 1.0.0
+  contact:
+    name: English Learning Team
+    email: support@englishlearning.com
+
+servers:
+  - url: https://api.englishlearning.com/v1
+    description: Production server
+  - url: https://staging-api.englishlearning.com/v1
+    description: Staging server
+
+paths:
+  /students/{student_id}/progress:
+    get:
+      summary: Get student progress
+      description: Get learning progress and statistics for a student
+      tags:
+        - Progress
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          description: Student ID
+          schema:
+            type: string
+            format: uuid
+        - name: period
+          in: query
+          description: Time period for progress data
+          required: false
+          schema:
+            type: string
+            enum: [week, month, year, all]
+            default: month
+        - name: include_details
+          in: query
+          description: Include detailed progress breakdown
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Student progress data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentProgress'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /students/{student_id}/progress/daily:
+    get:
+      summary: Get daily progress
+      description: Get daily progress entries for a student
+      tags:
+        - Progress
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          description: Student ID
+          schema:
+            type: string
+            format: uuid
+        - name: start_date
+          in: query
+          description: Start date for progress data
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          description: End date for progress data
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: limit
+          in: query
+          description: Number of days to return
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 30
+      responses:
+        '200':
+          description: Daily progress data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DailyProgress'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /students/{student_id}/badges:
+    get:
+      summary: Get student badges
+      description: Get all badges earned by a student
+      tags:
+        - Badges
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          description: Student ID
+          schema:
+            type: string
+            format: uuid
+        - name: earned_only
+          in: query
+          description: Show only earned badges
+          required: false
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Student badges
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudentBadge'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /students/{student_id}/badges/{badge_id}/award:
+    post:
+      summary: Award badge to student
+      description: Award a badge to a student (typically called by system)
+      tags:
+        - Badges
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          description: Student ID
+          schema:
+            type: string
+            format: uuid
+        - name: badge_id
+          in: path
+          required: true
+          description: Badge ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Badge awarded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentBadge'
+                  message:
+                    type: string
+                    example: "Badge awarded successfully"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Badge already earned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /students/{student_id}/stats:
+    get:
+      summary: Get student statistics
+      description: Get comprehensive statistics for a student
+      tags:
+        - Statistics
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          description: Student ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Student statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentStats'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  schemas:
+    StudentProgress:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        total_points:
+          type: integer
+          example: 1250
+        current_streak:
+          type: integer
+          example: 7
+        longest_streak:
+          type: integer
+          example: 15
+        exercises_completed:
+          type: integer
+          example: 45
+        total_practice_time:
+          type: integer
+          description: Total practice time in minutes
+          example: 180
+        average_pronunciation_score:
+          type: number
+          format: float
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.78
+        improvement_trend:
+          type: string
+          enum: [improving, stable, declining]
+          example: "improving"
+        recent_achievements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Achievement'
+        grade_level:
+          type: integer
+          minimum: 1
+          maximum: 6
+          example: 3
+
+    DailyProgress:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        exercises_completed:
+          type: integer
+        total_time_minutes:
+          type: integer
+        average_pronunciation_score:
+          type: number
+          format: float
+        points_earned:
+          type: integer
+        streak_days:
+          type: integer
+        achievements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Achievement'
+
+    StudentBadge:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        badge:
+          $ref: '#/components/schemas/Badge'
+        earned_at:
+          type: string
+          format: date-time
+
+    Badge:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "First Steps"
+        description:
+          type: string
+          example: "Complete your first exercise"
+        icon_url:
+          type: string
+          format: uri
+          example: "https://cdn.englishlearning.com/badges/first-steps.png"
+        points_value:
+          type: integer
+          example: 50
+        criteria:
+          type: object
+          properties:
+            type:
+              type: string
+              example: "exercises_completed"
+            value:
+              type: integer
+              example: 1
+
+    Achievement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [badge_earned, streak_milestone, score_improvement, time_milestone]
+        title:
+          type: string
+          example: "Week Warrior"
+        description:
+          type: string
+          example: "Completed 7 days in a row"
+        points_earned:
+          type: integer
+          example: 100
+        earned_at:
+          type: string
+          format: date-time
+
+    StudentStats:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        overall_stats:
+          $ref: '#/components/schemas/StudentProgress'
+        weekly_stats:
+          type: object
+          properties:
+            exercises_completed:
+              type: integer
+            total_time_minutes:
+              type: integer
+            average_score:
+              type: number
+              format: float
+        monthly_stats:
+          type: object
+          properties:
+            exercises_completed:
+              type: integer
+            total_time_minutes:
+              type: integer
+            average_score:
+              type: number
+              format: float
+        skill_breakdown:
+          type: object
+          properties:
+            word_practice:
+              type: object
+              properties:
+                completed:
+                  type: integer
+                average_score:
+                  type: number
+                  format: float
+            sentence_reading:
+              type: object
+              properties:
+                completed:
+                  type: integer
+                average_score:
+                  type: number
+                  format: float
+            conversation:
+              type: object
+              properties:
+                completed:
+                  type: integer
+                average_score:
+                  type: number
+                  format: float
+        recent_activity:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum: [exercise_completed, badge_earned, streak_milestone]
+              description:
+                type: string
+              timestamp:
+                type: string
+                format: date-time
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
